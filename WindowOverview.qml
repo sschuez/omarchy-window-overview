@@ -356,7 +356,9 @@ Item {
         } else if (ctrl && event.key === Qt.Key_U) {
           filterInput.text = ""
         } else if ((ctrl || alt) && event.key === Qt.Key_W) {
-          root.closeWindow(root.selectedIndex)
+          // One press closes one window. The selection moves on after a close,
+          // so a held key's repeats would close the next window, and the next.
+          if (!event.isAutoRepeat) root.closeWindow(root.selectedIndex)
         } else if (!root.filterText && !ctrl && event.key >= Qt.Key_0 && event.key <= Qt.Key_9) {
           // A number is a workspace until a search is under way, then it is text.
           root.activateWorkspace(event.key === Qt.Key_0 ? "10" : String(event.key - Qt.Key_0))
