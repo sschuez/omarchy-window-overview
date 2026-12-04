@@ -225,17 +225,45 @@ Item {
     return window && Windows.validAddress(window.address) ? "window = \"address:0x" + window.address + "\"" : ""
   }
 
+  // The window a jump is landing on, and the one it leaves behind.
+  property string jumpingTo: ""
+  property string jumpingFrom: ""
+
   // Jump first, close second. Closing first hands the keyboard back to the
-  // window used before for a moment, and some apps (Electron ones) answer
-  // getting it back by asking the compositor to activate them, which lands
-  // after the jump and undoes it.
+  // window used before for a moment, and an app that gets it back can ask the
+  // compositor to activate itself, which lands after the jump.
+  //
+  // Hyprland ignores a focus request for a normal window while the overview
+  // holds the keyboard exclusively, so a held Alt+Tab lost the jump when the
+  // overlay unmapped and focus returned to the window used before. Assert the
+  // jump once more after the overview is gone.
   function activate(index) {
     var window = root.target(index)
+    var active = Hyprland.activeToplevel
+    jumpingFrom = active ? String(active.address) : ""
+    jumpingTo = window ? shown[index].address : ""
     if (window) {
       Hyprland.dispatch("hl.dsp.focus({ " + window + " })")
       Hyprland.dispatch("hl.dsp.window.alter_zorder({ mode = \"top\", " + window + " })")
     }
     root.dismiss()
+    if (jumpingTo) jumpAssert.restart()
+  }
+
+  // The jump did not land and the window it left still holds the keyboard.
+  // Anything else is a window the person picked themselves. Right after the
+  // shell starts Hyprland reports no active window yet, so with nothing
+  // recorded to compare against, assert once rather than drop the jump.
+  Timer {
+    id: jumpAssert
+    interval: 120
+    onTriggered: {
+      var active = Hyprland.activeToplevel
+      var address = active ? String(active.address) : ""
+      if (!root.jumpingTo || address === root.jumpingTo) return
+      if (root.jumpingFrom && address !== root.jumpingFrom) return
+      Hyprland.dispatch("hl.dsp.focus({ window = \"address:0x" + root.jumpingTo + "\" })")
+    }
   }
 
   // Close the window at `index` and stay open, so several can go in a row.
